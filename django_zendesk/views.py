@@ -180,5 +180,5 @@ def authorize_jwt(request):
         "https://" + settings.ZENDESK_SUBDOMAIN + ".zendesk.com/access/jwt?jwt=" + jwt_string
     )
     if request.GET.get("return_to"):
-        return_url += "&return_to={}".format(request.GET.get("return_to"))
+        return_url += "&return_to={}".format(urlquote(request.GET["return_to"], safe=""))
     return HttpResponseRedirect(return_url)
