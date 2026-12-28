@@ -17,6 +17,10 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 
-from django_zendesk.views import authorize
+from django_zendesk.views import authorize, authorize_jwt
 
-urlpatterns = [path("admin/", admin.site.urls), path("zendesk-auth/", authorize)]
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("zendesk-auth/", authorize),
+    path("zendesk-jwt/", authorize_jwt),
+]

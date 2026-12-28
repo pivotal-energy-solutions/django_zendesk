@@ -1,11 +1,12 @@
 #! /usr/bin/env python
 from unittest import skipIf
+from urllib.parse import parse_qs, urlsplit
 
-from ..views import authorize
+from ..views import authorize, authorize_jwt
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from django.urls import reverse
 
@@ -88,3 +89,27 @@ class ViewsTestCase(TestCase):
             "hash=c5db7d74fd2e1468cbc4f6878f16e752&external_id=7777"
         )
         self.assertEqual(response["Location"], expected)
+
+
+@override_settings(ZENDESK_SUBDOMAIN="example", ZENDESK_SHARED_KEY=b"secret")
+class AuthorizeJwtTests(TestCase):
+    def get_zendesk_query(self, **params):
+        self.client.force_login(User.objects.create_user("alice", "alice@example.com"))
+        response = self.client.get(reverse(authorize_jwt), params)
+        self.assertEqual(response.status_code, 302)
+        url = urlsplit(response["Location"])
+        self.assertEqual((url.netloc, url.path), ("example.zendesk.com", "/access/jwt"))
+        return parse_qs(url.query)
+
+    def test_return_to_keeps_its_own_query(self):
+        """Zendesk's OAuth page is a return_to with several parameters of its own."""
+        return_to = (
+            "https://example.zendesk.com/oauth/authorizations/new?response_type=code"
+            "&client_id=app&redirect_uri=https%3A%2F%2Fexample.com%2Fcb&scope=read+write&state=a%2Bb"
+        )
+        query = self.get_zendesk_query(return_to=return_to)
+        self.assertEqual(set(query), {"jwt", "return_to"})
+        self.assertEqual(query["return_to"], [return_to])
+
+    def test_no_return_to(self):
+        self.assertEqual(set(self.get_zendesk_query()), {"jwt"})
